@@ -1,0 +1,6 @@
+[server]
+port  = 50051
+
+[database]
+url             = "postgres://us:dev_password_change_in_prod@localhost:5432/sync"
+max_connections = 10

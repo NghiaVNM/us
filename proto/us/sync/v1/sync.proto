@@ -1,0 +1,71 @@
+syntax = "proto3";
+
+package us.sync.v1;
+
+import "us/sync/v1/events.proto";
+
+// Sync service for event synchronization
+service SyncService {
+  // Push events from client to server
+  rpc PushEvents(PushEventsRequest) returns (PushEventsResponse);
+
+  // Pull events from server since last sync
+  rpc PullEvents(PullEventsRequest) returns (PullEventsResponse);
+
+  // Get current vector clock for device
+  rpc GetVectorClock(GetVectorClockRequest) returns (GetVectorClockResponse);
+}
+
+// Push events request
+message PushEventsRequest {
+  // Device ID
+  string device_id = 1;
+
+  // Events to push
+  repeated SyncEvent events = 2;
+}
+
+// Push events reponse
+message PushEventsResponse {
+  // Number of events accepted
+  uint32 accepted = 1;
+
+  // Server's updated vector clock
+  VectorClock vclock = 2;
+}
+
+// Pull events request
+message PullEventsRequest {
+  // Device ID
+  string device_id = 1;
+
+  // Client's current vector clock
+  VectorClock vclock = 2;
+
+  // Optional limit on number of events
+  uint32 limit = 3;
+}
+
+// Pull events response
+message PullEventsResponse {
+  // Events since client's vector clock
+  repeated SyncEvent events = 1;
+
+  // Server's current vector clock
+  VectorClock vclock = 2;
+
+  // Whether there are more events
+  bool has_more = 3;
+}
+
+// Get vector clock request
+message GetVectorClockRequest {
+  // Device ID
+  string device_id = 1;
+}
+
+// Get vector clock response
+message GetVectorClockResponse {
+  // Current vector clock for device
+  VectorClock vclock = 1;
+}

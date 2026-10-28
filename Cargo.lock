@@ -2543,6 +2543,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "sync-service"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "config",
+ "prost",
+ "prost-types",
+ "serde",
+ "sqlx",
+ "thiserror",
+ "tokio",
+ "tonic",
+ "tracing",
+ "us-protocol",
+ "us-service-kit",
+ "us-sync",
+ "uuid",
+]
+
+[[package]]
 name = "sync_wrapper"
 version = "1.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"

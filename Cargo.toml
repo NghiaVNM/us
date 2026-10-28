@@ -5,6 +5,7 @@ members   = [
   "crates/us-protocol",
   "crates/us-sync",
   "crates/us-service-kit",
+  "services/sync-service",
   "services/auth-service",
   # "crates/*",
   # "services/*",

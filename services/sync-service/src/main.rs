@@ -1,0 +1,44 @@
+//! Sync service - gRPC server for event synchronization.
+
+mod config;
+mod error;
+mod handlers;
+mod service;
+
+use std::net::SocketAddr;
+use tonic::transport::Server;
+use us_protocol::sync::v1_tonic::sync_service_server::SyncServiceServer;
+
+use crate::{config::Config, service::SyncServiceImpl};
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+  // Initialize tracking
+  us_service_kit::tracing::init_tracing();
+
+  // Load configuration
+  let config = Config::load()?;
+  tracing::info!("Loaded configuration: {:?}", config);
+
+  // Connect to database
+  let pool = sqlx::postgres::PgPoolOptions::new()
+    .max_connections(config.database.max_connections)
+    .connect(&config.database.url)
+    .await?;
+  tracing::info!("Connected to database");
+
+  // Create service
+  let sync_service = SyncServiceImpl::new(pool);
+  let svc = SyncServiceServer::new(sync_service);
+
+  // Start gRPC server
+  let addr: SocketAddr = ([0, 0, 0, 0], config.server.port).into();
+  tracing::info!("Sync service listening on {}", addr);
+
+  Server::builder()
+    .add_service(svc)
+    .serve(addr)
+    .await?;
+
+  Ok(())
+}

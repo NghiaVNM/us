@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+package us.sync.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Event operation type
+enum Operation {
+  OPERATION_UNSPECIFIED = 0;
+  OPERATION_CREATE      = 1;
+  OPERATION_UPDATE      = 2;
+  OPERATION_DELETE      = 3;
+}
+
+// Record type
+enum RecordType {
+  RECORD_TYPE_UNSPECIFIED     = 0;
+  RECORD_TYPE_CALENDAR_EVENT  = 1;
+  RECORD_TYPE_TODO            = 2;
+  RECORD_TYPE_NOTE            = 3;
+  RECORD_TYPE_CONTACT         = 4;
+  RECORD_TYPE_PHOTO           = 5;
+}
+
+// Vector clock for causality tracking
+message VectorClock {
+  // Map of device_id to counter
+  map<string, uint64> clocks = 1;
+}
+
+// Sync event
+message SyncEvent {
+  // Event ID
+  string id = 1;
+
+  // Record ID
+  string record_id = 2;
+
+  // Record type
+  RecordType record_type = 3;
+
+  // Operation type
+  Operation operation = 4;
+
+  // Vector clock
+  VectorClock vclock = 5;
+
+  // Device ID that created event
+  string device_id = 6;
+
+  // Encrypted payload
+  bytes payload = 7;
+
+  // Event timestamp
+  google.protobuf.Timestamp timestamp = 8;
+}
