@@ -44,3 +44,8 @@ serde.workspace = true
 
 # Time
 time.workspace  = true
+
+[dev-dependencies]
+tokio   = { workspace = true}
+uuid    = { workspace = true}
+chrono  = "0.4"
