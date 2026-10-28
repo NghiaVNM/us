@@ -1,6 +1,7 @@
 //! Sync service - gRPC server for event synchronization.
 
 mod config;
+mod convert;
 mod error;
 mod handlers;
 mod service;

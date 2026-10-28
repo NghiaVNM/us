@@ -3,20 +3,36 @@
 use us_protocol::{PushEventsRequest, PushEventsResponse};
 use us_sync::store::EventStore;
 
-use crate::error::Result;
+use crate::{convert, error::Result};
 
 /// Handle push event request.
 pub async fn handle_push_events(
-  _store: &EventStore,
-  _request: PushEventsRequest,
+  store: &EventStore,
+  request: PushEventsRequest,
 ) -> Result<PushEventsResponse> {
-  // TODO: Implement push event logic
-  // 1. Convert protobuf events to internal Event type
-  // 2. Store events in EventStore
-  // 3. Return accepted count and updated vclock
+  let device_id = request.device_id;
+  let mut accepted = 0;
+
+  // Covert and store each event
+  for proto_event in request.events {
+    match convert::proto_to_event(proto_event) {
+      Ok(event) => {
+        store.append(&event).await?;
+        accepted += 1;
+      }
+      Err(e) => {
+        tracing::warn!("Failed to convert event: {}", e);
+        // Continue processing other events
+      }
+    }
+  }
+
+  // Get updated vector clock for device
+  let vclock = store.get_vclock(&device_id).await?;
+  let proto_vclock = convert::vclock_to_proto(&vclock);
 
   Ok(PushEventsResponse {
-    accepted: 0,
-    vclock: None,
+    accepted,
+    vclock: Some(proto_vclock),
   })
 }

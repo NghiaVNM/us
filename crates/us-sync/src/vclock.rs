@@ -39,6 +39,16 @@ impl VectorClock {
     }
   }
 
+  /// Get all clocks as a map.
+  pub fn clocks(&self) -> &HashMap<DeviceId, u64> {
+    &self.clock
+  }
+
+  /// Get all clocks as owned map.
+  pub fn into_clocks(self) -> HashMap<DeviceId, u64> {
+    self.clock
+  }
+
   /// Compare two vector clocks for causality.
   pub fn compare(&self, other: &VectorClock) -> Ordering {
     let mut self_greater = false;

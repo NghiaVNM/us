@@ -41,3 +41,6 @@ uuid.workspace  = true
 
 # Serialization
 serde.workspace = true
+
+# Time
+time.workspace  = true

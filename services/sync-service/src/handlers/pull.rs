@@ -6,22 +6,45 @@ use us_protocol::{
 };
 use us_sync::store::EventStore;
 
-use crate::error::Result;
+use crate::{convert, error::Result};
 
 // Handle pull events request.
 pub async fn handle_pull_events(
-  _store: &EventStore,
-  _request: PullEventsRequest,
+  store: &EventStore,
+  request: PullEventsRequest,
 ) -> Result<PullEventsResponse> {
-  // TODO: Implement pull events logic
-  // 1. Get events since client's vclock
-  // 2. Convert internal Events to protobuf
-  // 3. Return events and updated vclock
+  let device_id = request.device_id;
+
+  // Get events since client's vector clock
+  let client_vclock = request.vclock
+    .as_ref()
+    .map(convert::proto_to_vclock)
+    .unwrap_or_else(|| us_sync::vclock::VectorClock::new());
+
+  let events = store.get_events_since(&client_vclock).await?;
+
+  // Apply limit if specified
+  let limit = request.limit.max(1) as usize;
+  let (events_to_send, has_more) = if limit > 0 && events.len() > limit {
+    (events[..limit].to_vec(), true)
+  } else {
+    (events, false)
+  };
+
+  // Convert internal events to protobuf
+  let proto_events: Vec<_> = events_to_send
+    .iter()
+    .map(convert::event_to_proto)
+    .collect();
+
+  // Get server's current vector clock
+  let server_vclock = store.get_vclock(&device_id).await?;
+  let proto_vclock = convert::vclock_to_proto(&server_vclock);
 
   Ok(PullEventsResponse {
-    events: vec![],
-    vclock: None,
-    has_more: false,
+    events: proto_events,
+    vclock: Some(proto_vclock),
+    has_more,
   })
 }
 
@@ -31,15 +54,7 @@ pub async fn handle_get_vector_clock(
   request: GetVectorClockRequest,
 ) -> Result<GetVectorClockResponse> {
   let vclock = store.get_vclock(&request.device_id).await?;
-
-  // Convert internal VectorClock to protobuf
-  // TODO: Add method to VectorClock to get clocks map
-  let mut clocks = std::collections::HashMap::new();
-  // For now, return empty until we add the getter method
-
-  let proto_vclock = us_protocol::VectorClock {
-    clocks,
-  };
+  let proto_vclock = convert::vclock_to_proto(&vclock);
 
   Ok(GetVectorClockResponse {
     vclock: Some(proto_vclock),
