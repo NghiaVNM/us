@@ -8,20 +8,22 @@ use us_protocol::{
   PullEventsRequest, PullEventsResponse,
   GetVectorClockRequest, GetVectorClockResponse,
 };
-use us_sync::store::EventStore;
+use us_sync::{store::EventStore, EventPublisher};
 
 use crate::handlers;
 
 /// Sync service implementation.
 pub struct SyncServiceImpl {
-  store: EventStore
+  store: EventStore,
+  publisher: EventPublisher,
 }
 
 impl SyncServiceImpl {
   /// Create a new sync service.
-  pub fn new(pool: PgPool) -> Self {
+  pub fn new(pool: PgPool, publisher: EventPublisher) -> Self {
     Self {
       store: EventStore::new(pool),
+      publisher,
     }
   }
 }
@@ -32,7 +34,7 @@ impl SyncService for SyncServiceImpl {
     &self,
     request: Request<PushEventsRequest>,
   ) -> Result<Response<PushEventsResponse>, Status> {
-    handlers::push::handle_push_events(&self.store, request.into_inner())
+    handlers::push::handle_push_events(&self.store, &self.publisher, request.into_inner())
       .await
       .map(Response::new)
       .map_err(Into::into)
@@ -42,7 +44,7 @@ impl SyncService for SyncServiceImpl {
     &self,
     request: Request<PullEventsRequest>,
   ) -> Result<Response<PullEventsResponse>, Status> {
-    handlers::pull::handle_pull_events(&self.store, request.into_inner())
+    handlers::pull::handle_pull_events(&self.store, &self.publisher, request.into_inner())
       .await
       .map(Response::new)
       .map_err(Into::into)

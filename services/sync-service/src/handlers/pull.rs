@@ -4,13 +4,14 @@ use us_protocol::{
   PullEventsRequest, PullEventsResponse,
   GetVectorClockRequest, GetVectorClockResponse,
 };
-use us_sync::store::EventStore;
+use us_sync::{store::EventStore, EventPublisher};
 
 use crate::{convert, error::Result};
 
 // Handle pull events request.
 pub async fn handle_pull_events(
   store: &EventStore,
+  publisher: &EventPublisher,
   request: PullEventsRequest,
 ) -> Result<PullEventsResponse> {
   let device_id = request.device_id;
@@ -28,8 +29,18 @@ pub async fn handle_pull_events(
   let (events_to_send, has_more) = if limit > 0 && events.len() > limit {
     (events[..limit].to_vec(), true)
   } else {
-    (events, false)
+    (events.clone(), false)
   };
+
+  // Publish pulled events to NATS (for real-time sync to other devices)
+  if !events_to_send.is_empty() {
+    if let Err(e) = publisher.publish_batch(&events_to_send).await {
+      tracing::error!("Failed to publish pulled events to NATS: {}", e);
+      // Don't fail the request
+    } else {
+      tracing::debug!("Published {} pulled events to NATS", events_to_send.len());
+    }
+  }
 
   // Convert internal events to protobuf
   let proto_events: Vec<_> = events_to_send

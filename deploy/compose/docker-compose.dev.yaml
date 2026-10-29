@@ -23,6 +23,9 @@ services:
     image: nats:2.10-alpine
     container_name: us-nats
     command: ["-c", "/etc/nats/nats.conf"]
+    ports:
+      - "4222:4222"
+      - "8222:8222"
     volumes:
       - ./config/nats/nats.conf:/etc/nats/nats.conf
       - us-nats-data:/data

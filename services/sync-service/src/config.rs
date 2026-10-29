@@ -10,6 +10,9 @@ pub struct Config {
 
   /// Database configuration.
   pub database: DatabaseConfig,
+
+  /// NATS configuration.
+  pub nats: NatsConfig,
 }
 
 /// Server configuration.
@@ -29,6 +32,13 @@ pub struct DatabaseConfig {
   /// Max connections.
   #[serde(default = "default_max_connections")]
   pub max_connections: u32,
+}
+
+/// NATS configuration.
+#[derive(Debug, Clone, Deserialize)]
+pub struct NatsConfig {
+  /// NATS server URL.
+  pub url: String,
 }
 
 fn default_port() -> u16 {
