@@ -1,6 +1,6 @@
 {
   "$id": "https://schemas.us.app/identity.schema.json",
-  "$schema": "https://json-schema.org/draft-07/schema#",
+  "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Us Identity",
   "type": "object",
   "properties": {

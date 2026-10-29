@@ -2,11 +2,13 @@
 
 mod config;
 mod error;
+mod kratos;
 mod handlers;
 mod middleware;
 mod models;
 
 use axum::{
+  middleware as axum_middleware,
   routing::get,
   Router,
 };
@@ -27,7 +29,14 @@ async fn main() -> anyhow::Result<()> {
   // Build router
   let app = Router::new()
     .route("/health", get(handlers::health::health_check))
-    .route("/api/v1/me", get(handlers::user::get_current_user))
+    .route(
+      "/api/v1/me",
+      get(handlers::user::get_current_user)
+        .layer(axum_middleware::from_fn_with_state(
+          config.clone(),
+          crate::middleware::session::session_middleware,
+        )),
+    )
     .layer(TraceLayer::new_for_http())
     .with_state(config.clone());
 
