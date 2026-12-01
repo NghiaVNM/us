@@ -71,7 +71,7 @@ impl SyncService for SyncServiceImpl {
   ) -> Result<Response<PullEventsResponse>, Status> {
     let user_id = self.authenticate(&request).await?;
 
-    handlers::pull::handle_pull_events(&self.store, &self.publisher, user_id, request.into_inner())
+    handlers::pull::handle_pull_events(&self.store, user_id, request.into_inner())
       .await
       .map(Response::new)
       .map_err(Into::into)

@@ -5,6 +5,8 @@ use uuid::Uuid;
 
 use us_service_kit::kratos::Identity;
 
+use crate::error::{Error, Result};
+
 /// User identity from Kratos.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct User {
@@ -21,8 +23,9 @@ pub struct User {
 
 impl User {
   /// Create User from Kratos Identity.
-  pub fn from_identity(identity: &Identity) -> Self {
-    let id = Uuid::parse_str(&identity.id).unwrap_or_else(|_| Uuid::nil());
+  pub fn from_identity(identity: &Identity) -> Result<Self> {
+    let id = Uuid::parse_str(&identity.id)
+      .map_err(|e| Error::Internal(format!("Kratos identity ID is not a UUID: {}", e)))?;
 
     let email = identity
       .traits
@@ -31,10 +34,10 @@ impl User {
       .unwrap_or("unknown@example.com")
       .to_string();
 
-    Self {
+    Ok(Self {
       id,
       email,
       traits: identity.traits.clone(), 
-    }
+    })
   }
 }

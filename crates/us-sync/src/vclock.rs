@@ -78,6 +78,19 @@ impl VectorClock {
       (true, true) => Ordering::Concurrent,
     }
   }
+
+  /// Create a vector clock from an existing counter map.
+  pub fn from_clocks(clock: HashMap<DeviceId, u64>) -> Self {
+    Self { clock }
+  }
+
+  /// Record that `counter` events of `device_id` has been observed.
+  ///
+  /// Only moves the counter forward; a lower value is ignored.
+  pub fn observe(&mut self, device_id: &str, counter: u64) {
+    let entry = self.clock.entry(device_id.to_string()).or_insert(0);
+    *entry = (*entry).max(counter);
+  }
 }
 
 impl PartialOrd for VectorClock {
@@ -186,5 +199,22 @@ mod tests {
     vc2.increment("device2");
 
     assert_eq!(vc1.compare(&vc2), Ordering::Concurrent);
+  }
+
+  #[test]
+  fn test_observe_only_moves_forward() {
+    let mut vc = VectorClock::new();
+    vc.observe("device1", 5);
+    vc.observe("device2", 3);
+
+    assert_eq!(vc.get("device1"), 5);
+  }
+
+  #[test]
+  fn test_from_clocks() {
+    let vc = VectorClock::from_clocks(HashMap::from([("device1".to_string(), 7)]));
+
+    assert_eq!(vc.get("device1"), 7);
+    assert_eq!(vc.get("device2"), 0);
   }
 }

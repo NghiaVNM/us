@@ -2,19 +2,34 @@
 
 use us_protocol::{
   sync::v1_tonic::sync_service_client::SyncServiceClient,
-  GetVectorClockRequest, PushEventsRequest, PullEventsRequest,
+  PushEventsRequest, PullEventsRequest,
   SyncEvent, VectorClock as ProtoVectorClock,
   Operation, RecordType,
 };
 use prost_types::Timestamp;
 use std::collections::HashMap;
+use tonic::metadata::MetadataValue;
+
+/// Wrap a message in a request carrying the Kratos session token.
+fn authed<T>(message: T, token:&str) -> tonic::Request<T> {
+  let mut request = tonic::Request::new(message);
+  let value: MetadataValue<_> = format!("Bearer {token}")
+    .parse()
+    .expect("token is a valid header value");
+  request.metadata_mut().insert("authorization", value);
+  request
+}
 
 #[tokio::test]
-async fn test_get_vector_clock() -> Result<(), Box<dyn std::error::Error>> {
+#[ignore = "requires a running sync-service and SYNC_TEST_TOKEN (Kratos session token)"]
+async fn test_push_and_pull() -> Result<(), Box<dyn std::error::Error>> {
+  let token = std::env::var("SYNC_TEST_TOKEN")?;
+
   // Connect to sync-service
   let mut client = SyncServiceClient::connect("http://localhost:50051").await?;
 
-  let device_id = "test-device-2".to_string();
+  // Unique device per run so repeated runs do not pile up counter-1 events.
+  let device_id = format!("test-device-{}", uuid::Uuid::now_v7());
   let record_id = uuid::Uuid::now_v7().to_string();
 
   // Create test event
@@ -39,10 +54,13 @@ async fn test_get_vector_clock() -> Result<(), Box<dyn std::error::Error>> {
 
   // Push event
   println!("Pushing event...");
-  let push_request = tonic::Request::new(PushEventsRequest {
-    device_id: device_id.clone(),
-    events: vec![event],
-  });
+  let push_request = authed(
+    PushEventsRequest {
+      device_id: device_id.clone(),
+      events: vec![event],
+    },
+    &token,
+  );
 
   let push_response = client.push_events(push_request).await?;
   let push_result = push_response.into_inner();
@@ -52,13 +70,16 @@ async fn test_get_vector_clock() -> Result<(), Box<dyn std::error::Error>> {
 
   // Pull events
   println!("Pulling events...");
-  let pull_request = tonic::Request::new(PullEventsRequest {
-    device_id: device_id.clone(),
-    vclock: Some(ProtoVectorClock {
-      clocks: HashMap::new(), // Empty vclock = get all events
-    }),
-    limit: 10,
-  });
+  let pull_request = authed(
+    PullEventsRequest {
+      device_id: device_id.clone(),
+      vclock: Some(ProtoVectorClock {
+        clocks: HashMap::new(),   // Empty vclock = get all events
+      }),
+      limit: 1000,
+    },
+    &token,
+  );
 
   let pull_response = client.pull_events(pull_request).await?;
   let pull_result = pull_response.into_inner();

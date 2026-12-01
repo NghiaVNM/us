@@ -85,21 +85,38 @@ impl EventStore {
     }
   }
 
-  /// Get events since a vector clock, scoped to `user_id`.
-  pub async fn get_events_since(&self, user_id: Uuid, vclock: &VectorClock) -> Result<Vec<Event>> {
-    let vclock_json = serde_json::to_value(vclock)?;
+  /// Get events the clients has not seen yet, scoped to `user_id`.
+  ///
+  /// An event is identified by its originating device and that device's own
+  /// counter in the event's vector clock. The client has seen it when
+  /// `client_clock[device] >= counter`. Results are ordered by that counter,
+  /// so each device's events are delivered as a prefix of its pending events
+  /// and pagination never skip one.
+  pub async fn get_events_since(
+    &self,
+    user_id: Uuid,
+    client_clock: &VectorClock,
+    limit: i64,
+  ) -> Result<Vec<Event>> {
+    let client_json = serde_json::to_value(client_clock.clocks())?;
 
     let rows = sqlx::query(
       r#"
       SELECT id, record_id, record_type, operation,
-              vclock, device_id, payload, timestamp
+             vclock, device_id, payload, timestamp
       FROM sync_events
-      WHERE user_id = $1 AND vclock::jsonb > $2::jsonb
-      ORDER BY timestamp ASC
+      WHERE user_id = $1
+        AND COALESCE((vclock #>> ARRAY['clock', device_id])::bigint, 0)
+          > COALESCE(($2::jsonb ->> device_id)::bigint, 0)
+      ORDER BY (vclock #>> ARRAY['clock', device_id])::bigint ASC,
+                device_id ASC,
+                created_at ASC
+      LIMIT $3
       "#,
     )
     .bind(user_id)
-    .bind(vclock_json)
+    .bind(client_json)
+    .bind(limit)
     .fetch_all(&self.pool)
     .await?;
 

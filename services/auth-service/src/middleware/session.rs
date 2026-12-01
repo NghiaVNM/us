@@ -34,7 +34,10 @@ pub async fn session_middleware(
     .map_err(|_| StatusCode::UNAUTHORIZED)?;
 
   // Extract user from identity
-  let user = User::from_identity(&session.identity);
+  let user = User::from_identity(&session.identity).map_err(|e| {
+    tracing::error!("Invalid Kratos identity: {}", e);
+    StatusCode::INTERNAL_SERVER_ERROR
+  })?;
 
   // Store user in request extensions
   request.extensions_mut().insert(user);

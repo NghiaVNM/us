@@ -58,14 +58,7 @@ pub fn record_type_to_proto(rt: RecordType) -> i32 {
 
 /// Convert protobuf VectorClock to internal VectorClock.
 pub fn proto_to_vclock(proto: &ProtoVectorClock) -> VectorClock {
-  let mut vclock = VectorClock::new();
-  for (device_id, &counter) in &proto.clocks {
-    // Manually set clock values
-    for _ in 0..counter {
-      vclock.increment(device_id);
-    }
-  }
-  vclock
+  VectorClock::from_clocks(proto.clocks.clone())
 }
 
 /// Convert internal VectorClock to protobuf VectorClock.
@@ -90,6 +83,14 @@ pub fn proto_to_event(proto: ProtoEvent) -> Result<Event> {
     .as_ref()
     .map(proto_to_vclock)
     .ok_or_else(|| Error::InvalidRequest("Invalid vlock".into()))?;
+
+  // The event's own counter identifies it; without one it could never be delivered.
+  if vclock.get(&proto.device_id) == 0 {
+    return Err(Error::InvalidRequest(format!(
+      "Event vclock must include a counter for device '{}'",
+      proto.device_id
+    )));
+  }
 
   let timestamp = proto.timestamp
     .as_ref()

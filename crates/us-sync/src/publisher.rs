@@ -57,7 +57,7 @@ impl EventPublisher {
   /// Publish a sync event, namespaced by owning `user_id`.
   pub async fn publish(&self, user_id: Uuid, event: &Event) -> Result<()> {
     let sync_event = self.to_sync_event(user_id, event);
-    let subject = self.build_subject(user_id, &event.device_id, &format!("{:?}", &event.record_type));
+    let subject = Self::build_subject(user_id, &event.device_id, &format!("{:?}", &event.record_type));
 
     let payload = serde_json::to_vec(&sync_event)?;
 
@@ -78,7 +78,7 @@ impl EventPublisher {
   }
 
   /// Build NATS subject, namespaced by user to prevent cross-tenant delivery.
-  fn build_subject(&self, user_id: Uuid, device_id: &str, record_type: &str) -> String {
+  fn build_subject(user_id: Uuid, device_id: &str, record_type: &str) -> String {
     format!("sync.events.{}.{}.{}", user_id, device_id, record_type)
   }
 
@@ -110,11 +110,9 @@ mod tests {
 
   #[test]
   fn test_build_subject() {
-    let client = async_nats::Client::default();
-    let publisher = EventPublisher::new(client);
     let user_id = Uuid::nil();
 
-    let subject = publisher.build_subject(user_id, "device-123", "Note");
-    assert_eq!(subject, "sync.events.{}.device-123.Note", user_id);
+    let subject = EventPublisher::build_subject(user_id, "device-123", "Note");
+    assert_eq!(subject, format!("sync.events.{}.device-123.Note", user_id));
   }
 }
