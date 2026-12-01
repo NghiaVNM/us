@@ -16,6 +16,10 @@ pub enum Error {
   #[error("Invalid request: {0}")]
   InvalidRequest(String),
 
+  // Caller could not be authenticated.
+  #[error("Unauthenticated: {0}")]
+  Unauthenticated(String),
+
   /// Internal error.
   #[error("Internal error: {0}")]
   Internal(String),
@@ -26,6 +30,7 @@ impl From<Error> for Status {
     match err {
       Error::Database(e) => Status::new(Code::Internal, format!("Database error: {}", e)),
       Error::InvalidRequest(msg) => Status::new(Code::InvalidArgument, msg),
+      Error::Unauthenticated(msg) => Status::new(Code::Unauthenticated, msg),
       Error::Internal(msg) => Status::new(Code::Internal, msg),
     }
   }
@@ -34,5 +39,11 @@ impl From<Error> for Status {
 impl From<sqlx::Error> for Error {
   fn from(err: sqlx::Error) -> Self {
     Error::Internal(format!("SQLx error: {}", err))
+  }
+}
+
+impl From<us_service_kit::Error> for Error {
+  fn from(err: us_service_kit::Error) -> Self {
+    Error::Unauthenticated(err.to_string())
   }
 }

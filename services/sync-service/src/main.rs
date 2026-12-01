@@ -9,6 +9,7 @@ mod service;
 use std::net::SocketAddr;
 use tonic::transport::Server;
 use us_protocol::sync::v1_tonic::sync_service_server::SyncServiceServer;
+use us_service_kit::kratos::KratosClient;
 use us_sync::EventPublisher;
 
 use crate::{config::Config, service::SyncServiceImpl};
@@ -33,8 +34,11 @@ async fn main() -> anyhow::Result<()> {
   let publisher = EventPublisher::connect(&config.nats.url).await?;
   tracing::info!("Connected to NATS at {}", config.nats.url);
 
+  // Kratos client for session authentication
+  let kratos = KratosClient::new(config.kratos.public_url.clone());
+
   // Create service
-  let sync_service = SyncServiceImpl::new(pool, publisher);
+  let sync_service = SyncServiceImpl::new(pool, publisher, kratos);
   let svc = SyncServiceServer::new(sync_service);
 
   // Start gRPC server

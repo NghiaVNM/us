@@ -4,10 +4,11 @@ use axum::{
   extract::{Request, State},
   http::StatusCode,
   middleware::Next,
-  response::{IntoResponse, Response},
+  response::Response,
 };
+use us_service_kit::kratos::KratosClient;
 
-use crate::{config::Config, kratos::KratosClient, models::user::User};
+use crate::{config::Config, models::user::User};
 
 /// Session middleware that validates Kratos session and extracts user.
 pub async fn session_middleware(
@@ -23,14 +24,12 @@ pub async fn session_middleware(
     .ok_or(StatusCode::UNAUTHORIZED)?;
 
   // Create Kratos client
-  let kratos = KratosClient::new(
-    config.kratos.public_url.clone(),
-    config.kratos.admin_url.clone(),
-  );
+  let kratos = KratosClient::new(config.kratos.public_url.clone())
+    .with_admin_url(config.kratos.admin_url.clone());
 
   // Validate session with Kratos
   let session = kratos
-    .whoami(cookie_header)
+    .whoami_cookie(cookie_header)
     .await
     .map_err(|_| StatusCode::UNAUTHORIZED)?;
 

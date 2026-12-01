@@ -1,6 +1,6 @@
 //! Event store implementation.
 
-use sqlx::{PgPool, Row};
+use sqlx::{postgres::PgRow, PgPool, Row};
 use uuid::Uuid;
 
 use crate::{error::Result, event::Event, vclock::VectorClock};
@@ -17,19 +17,20 @@ impl EventStore {
   }
 
   /// Append an event to the store.
-  pub async fn append(&self, event: &Event) -> Result<()> {
+  pub async fn append(&self, user_id: Uuid, event: &Event) -> Result<()> {
     let vclock_json = serde_json::to_value(&event.vclock)?;
 
     sqlx::query(
       r#"
       INSERT INTO sync_events (
-        id, record_id, record_type, operation,
+        id, user_id, record_id, record_type, operation,
         vclock, device_id, payload, timestamp
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
       "#,
     )
     .bind(event.id)
+    .bind(user_id)
     .bind(event.record_id)
     .bind(serde_json::to_string(&event.record_type)?)
     .bind(serde_json::to_string(&event.operation)?)
@@ -43,49 +44,37 @@ impl EventStore {
     Ok(())
   }
 
-  /// Get all events for a record.
-  pub async fn get_events(&self, record_id: Uuid) -> Result<Vec<Event>> {
+  /// Get all events for a record, scoped to `user_id`.
+  pub async fn get_events(&self, user_id: Uuid, record_id: Uuid) -> Result<Vec<Event>> {
     let rows = sqlx::query(
       r#"
       SELECT id, record_id, record_type, operation,
               vclock, device_id, payload, timestamp
       FROM sync_events
-      WHERE record_id = $1
+      WHERE user_id = $1 AND record_id = $2
       ORDER BY timestamp ASC
       "#,
     )
+    .bind(user_id)
     .bind(record_id)
     .fetch_all(&self.pool)
     .await?;
 
-    let mut events = Vec::new();
-    for row in rows {
-      events.push(Event {
-        id: row.try_get("id")?,
-        record_id: row.try_get("record_id")?,
-        record_type: serde_json::from_str(&row.try_get::<String, _>("record_type")?)?,
-        operation: serde_json::from_str(&row.try_get::<String, _>("operation")?)?,
-        vclock: serde_json::from_value(row.try_get("vclock")?)?,
-        device_id: row.try_get("device_id")?,
-        payload: row.try_get("payload")?,
-        timestamp: row.try_get("timestamp")?,
-      });
-    }
-
-    Ok(events)
+    Self::rows_to_events(rows)
   }
 
-  /// Get vector clock for a device.
-  pub async fn get_vclock(&self, device_id: &str) -> Result<VectorClock> {
+  /// Get vector clock for a device, scoped to `user_id`.
+  pub async fn get_vclock(&self, user_id: Uuid, device_id: &str) -> Result<VectorClock> {
     let row = sqlx::query(
       r#"
       SELECT vclock
       FROM sync_events
-      WHERE device_id = $1
+      WHERE user_id = $1 AND device_id = $2
       ORDER BY timestamp DESC
       LIMIT 1
       "#,
     )
+    .bind(user_id)
     .bind(device_id)
     .fetch_optional(&self.pool)
     .await?;
@@ -96,8 +85,8 @@ impl EventStore {
     }
   }
 
-  /// Get events since a vector clock.
-  pub async fn get_events_since(&self, vclock: &VectorClock) -> Result<Vec<Event>> {
+  /// Get events since a vector clock, scoped to `user_id`.
+  pub async fn get_events_since(&self, user_id: Uuid, vclock: &VectorClock) -> Result<Vec<Event>> {
     let vclock_json = serde_json::to_value(vclock)?;
 
     let rows = sqlx::query(
@@ -105,15 +94,21 @@ impl EventStore {
       SELECT id, record_id, record_type, operation,
               vclock, device_id, payload, timestamp
       FROM sync_events
-      WHERE vclock::jsonb > $1::jsonb
+      WHERE user_id = $1 AND vclock::jsonb > $2::jsonb
       ORDER BY timestamp ASC
       "#,
     )
+    .bind(user_id)
     .bind(vclock_json)
     .fetch_all(&self.pool)
     .await?;
 
-    let mut events = Vec::new();
+    Self::rows_to_events(rows)
+  }
+
+  /// Map result rows into `Event`s.
+  fn rows_to_events(rows: Vec<PgRow>) -> Result<Vec<Event>> {
+    let mut events = Vec::with_capacity(rows.len());
     for row in rows {
       events.push(Event {
         id: row.try_get("id")?,
@@ -126,7 +121,6 @@ impl EventStore {
         timestamp: row.try_get("timestamp")?,
       });
     }
-
     Ok(events)
   }
 }

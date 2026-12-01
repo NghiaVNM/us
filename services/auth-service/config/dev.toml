@@ -2,5 +2,5 @@
 port  = 3001
 
 [kratos]
-public_url  = "http://kratos:4433"
-admin_url   = "http://kratos:4434"
+public_url  = "http://localhost:4433"
+admin_url   = "http://localhost:4434"

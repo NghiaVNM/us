@@ -13,6 +13,9 @@ pub struct Config {
 
   /// NATS configuration.
   pub nats: NatsConfig,
+
+  /// Kratos configuration.
+  pub kratos: KratosConfig,
 }
 
 /// Server configuration.
@@ -39,6 +42,13 @@ pub struct DatabaseConfig {
 pub struct NatsConfig {
   /// NATS server URL.
   pub url: String,
+}
+
+/// Kratos configuration.
+#[derive(Debug, Clone, Deserialize)]
+pub struct KratosConfig {
+  /// Kratos public URL (used to validate session tokens).
+  pub public_url: String,
 }
 
 fn default_port() -> u16 {

@@ -2,7 +2,6 @@
 
 mod config;
 mod error;
-mod kratos;
 mod handlers;
 mod middleware;
 mod models;

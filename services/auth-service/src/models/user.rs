@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::kratos::Identity;
+use us_service_kit::kratos::Identity;
 
 /// User identity from Kratos.
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -1,5 +1,7 @@
 //! Pull events handler.
 
+use uuid::Uuid;
+
 use us_protocol::{
   PullEventsRequest, PullEventsResponse,
   GetVectorClockRequest, GetVectorClockResponse,
@@ -12,6 +14,7 @@ use crate::{convert, error::Result};
 pub async fn handle_pull_events(
   store: &EventStore,
   publisher: &EventPublisher,
+  user_id: Uuid,
   request: PullEventsRequest,
 ) -> Result<PullEventsResponse> {
   let device_id = request.device_id;
@@ -22,7 +25,7 @@ pub async fn handle_pull_events(
     .map(convert::proto_to_vclock)
     .unwrap_or_else(|| us_sync::vclock::VectorClock::new());
 
-  let events = store.get_events_since(&client_vclock).await?;
+  let events = store.get_events_since(user_id, &client_vclock).await?;
 
   // Apply limit if specified
   let limit = request.limit.max(1) as usize;
@@ -34,7 +37,7 @@ pub async fn handle_pull_events(
 
   // Publish pulled events to NATS (for real-time sync to other devices)
   if !events_to_send.is_empty() {
-    if let Err(e) = publisher.publish_batch(&events_to_send).await {
+    if let Err(e) = publisher.publish_batch(user_id, &events_to_send).await {
       tracing::error!("Failed to publish pulled events to NATS: {}", e);
       // Don't fail the request
     } else {
@@ -49,7 +52,7 @@ pub async fn handle_pull_events(
     .collect();
 
   // Get server's current vector clock
-  let server_vclock = store.get_vclock(&device_id).await?;
+  let server_vclock = store.get_vclock(user_id, &device_id).await?;
   let proto_vclock = convert::vclock_to_proto(&server_vclock);
 
   Ok(PullEventsResponse {
@@ -62,9 +65,10 @@ pub async fn handle_pull_events(
 /// Handle get vector clock request.
 pub async fn handle_get_vector_clock(
   store: &EventStore,
+  user_id: Uuid,
   request: GetVectorClockRequest,
 ) -> Result<GetVectorClockResponse> {
-  let vclock = store.get_vclock(&request.device_id).await?;
+  let vclock = store.get_vclock(user_id, &request.device_id).await?;
   let proto_vclock = convert::vclock_to_proto(&vclock);
 
   Ok(GetVectorClockResponse {

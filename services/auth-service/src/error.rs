@@ -20,10 +20,6 @@ pub enum Error {
   /// Internal error.
   #[error("Internal error: {0}")]
   Internal(String),
-
-  /// Kratos error.
-  #[error("Kratos error: {0}")]
-  Kratos(String),
 }
 
 impl IntoResponse for Error {
@@ -31,7 +27,6 @@ impl IntoResponse for Error {
     let (status, message) = match self {
       Error::Unauthorized(msg) => (StatusCode::UNAUTHORIZED, msg),
       Error::Internal(msg) => (StatusCode::INTERNAL_SERVER_ERROR, msg),
-      Error::Kratos(msg) => (StatusCode::INTERNAL_SERVER_ERROR, format!("Kratos: {}", msg)),
     };
 
     let body = Json(json!({
@@ -42,8 +37,8 @@ impl IntoResponse for Error {
   }
 }
 
-impl From<reqwest::Error> for Error {
-  fn from(err: reqwest::Error) -> Self {
-    Error::Kratos(err.to_string())
+impl From<us_service_kit::Error> for Error {
+  fn from(err: us_service_kit::Error) -> Self {
+    Error::Unauthorized(err.to_string())
   }
 }

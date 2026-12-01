@@ -92,6 +92,9 @@ services:
       - env/kratos.env
     volumes:
       - ./config/kratos:/etc/config/kratos
+    ports:
+      - "4433:4433"
+      - "4434:4434"
     command: serve -c /etc/config/kratos/kratos.yaml --dev --watch-courier
     depends_on:
       us-kratos-migrate:

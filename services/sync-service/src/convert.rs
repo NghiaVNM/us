@@ -1,7 +1,5 @@
 //! Type conversions between protobuf and internal types.
 
-use time::OffsetDateTime;
-
 use us_protocol::{
   Operation as ProtoOperation, RecordType as ProtoRecordType,
   SyncEvent as ProtoEvent, VectorClock as ProtoVectorClock,

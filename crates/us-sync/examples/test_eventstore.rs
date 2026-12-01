@@ -16,6 +16,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     .await?;
 
   let store = EventStore::new(pool);
+  let user_id = Uuid::now_v7();
 
   // Create test event
   let record_id = Uuid::now_v7();
@@ -33,19 +34,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
   // Test append
   println!("Appending event...");
-  store.append(&event).await?;
+  store.append(user_id, &event).await?;
   println!("✅ Event appended: {}", event.id);
 
   // Test get_events
   println!("Fetching events...");
-  let events = store.get_events(record_id).await?;
+  let events = store.get_events(user_id, record_id).await?;
   println!("✅ Found {} events", events.len());
   assert_eq!(events.len(), 1);
   assert_eq!(events[0].id, event.id);
 
   // Test get_vclock
   println!("Fetching vclock...");
-  let vclock = store.get_vclock("device1").await?;
+  let vclock = store.get_vclock(user_id, "device1").await?;
   println!("✅ VClock for device1: {:?}", vclock);
 
   println!("\n🎉 All EventStore tests passed!");
