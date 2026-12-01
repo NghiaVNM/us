@@ -1,5 +1,9 @@
 //! Protocol buffer types of Us.
 
+// Generated tonic clients return `Result<_, tonic::Status>`; the large `Err` is
+// inherent to tonic and not ours to change.
+#![allow(clippy::result_large_err)]
+
 pub mod common {
   pub mod v1 {
     include!(concat!(

@@ -43,7 +43,7 @@ async fn test_push_and_pull() -> Result<(), Box<dyn std::error::Error>> {
     device_id: device_id.clone(),
     payload: b"test note content".to_vec().into(),
     timestamp: Some(Timestamp {
-      seconds: chrono::Utc::now().timestamp(),
+      seconds: time::OffsetDateTime::now_utc().unix_timestamp(),
       nanos: 0,
     }),
   };
@@ -81,7 +81,7 @@ async fn test_push_and_pull() -> Result<(), Box<dyn std::error::Error>> {
   let pull_result = pull_response.into_inner();
 
   println!("Pulled {} events", pull_result.events.len());
-  assert!(pull_result.events.len() > 0);
+  assert!(!pull_result.events.is_empty());
 
   // Find the event we just pushed
   let pulled_event = pull_result

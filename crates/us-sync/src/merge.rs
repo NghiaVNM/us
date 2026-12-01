@@ -128,7 +128,7 @@ mod tests {
       vec![],
     );
 
-    event.timestamp = event.timestamp + time::Duration::seconds(timestamp_offset);
+    event.timestamp += time::Duration::seconds(timestamp_offset);
     event
   }
 

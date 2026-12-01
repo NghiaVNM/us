@@ -15,7 +15,7 @@ members   = [
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-license = "AGPL-3.0"
+license = "AGPL-3.0-only"
 authors = ["Mike"]
 
 [workspace.dependencies]
@@ -69,7 +69,7 @@ tracing-subscriber  = { version = "0.3", features = ["env-filter", "json"] }
 config  = "0.14"
 
 # NATS
-async-nats  = "0.37"
+async-nats  = "0.51"
 
 # Misc
 bytes = "1.9"

@@ -30,6 +30,10 @@ async fn main() -> anyhow::Result<()> {
     .await?;
   tracing::info!("Connected to database");
 
+  // Apply pending migrations (safe with several instances: sqlx takes an advisory lock).
+  us_sync::MIGRATOR.run(&pool).await?;
+  tracing::info!("Database migrations up to date");
+
   // Connect to NATS
   let publisher = EventPublisher::connect(&config.nats.url).await?;
   tracing::info!("Connected to NATS at {}", config.nats.url);

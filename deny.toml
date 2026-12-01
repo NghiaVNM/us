@@ -1,6 +1,8 @@
 [advisories]
 version = 2
-ignore  = []
+ignore  = [
+  { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek AVX-512 backend bug. Only reachable when build on nightly with the AVX-512 backend enabled; we build on stable. No patched release exists in the 4.x line used by crypto_box 0.9 and ed25519-dalek 2.x. Revisit when those crates move to curve25519-dalek 5.x." },
+]
 
 [licenses]
 version = 2
@@ -12,12 +14,27 @@ allow   = [
   "BSD-3-Clause",
   "ISC",
   "Unicode-DFS-2016",
+  "Unicode-3.0",
+  "Zlib",
+  "CC0-1.0",
+  "CDLA-Permissive-2.0",
+]
+# First-party crates are AGPL-3.0-only. Listed per crate so a dependency can
+# never slip in under the same license.
+exceptions = [
+  { crate = "us-crypto",      allow = ["AGPL-3.0-only"] },
+  { crate = "us-protocol",    allow = ["AGPL-3.0-only"] },
+  { crate = "us-service-kit", allow = ["AGPL-3.0-only"] },
+  { crate = "us-sync",        allow = ["AGPL-3.0-only"] },
+  { crate = "sync-service",   allow = ["AGPL-3.0-only"] },
+  { crate = "auth-service",   allow = ["AGPL-3.0-only"] },
 ]
 
 [bans]
-multiple-versions = "warn"
-wildcards         = "deny"
+multiple-versions    = "warn"
+wildcards            = "deny"
+allow-wildcard-paths = true
 
 [sources]
-unknown-registry  = "deny"
-unknown-git       = "deny"
+unknown-registry = "deny"
+unknown-git      = "deny"

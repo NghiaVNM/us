@@ -7,6 +7,9 @@ pub mod publisher;
 pub mod store;
 pub mod vclock;
 
+/// Embedded database migrations, applied by services on startup.
+pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
+
 pub use error::{Error, Result};
 pub use event::Event;
 pub use merge::Merger;

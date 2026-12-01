@@ -60,7 +60,7 @@ impl EventPublisher {
     let subject = Self::build_subject(
       user_id,
       &event.device_id,
-      &format!("{:?}", &event.record_type),
+      &format!("{:?}", event.record_type),
     );
 
     let payload = serde_json::to_vec(&sync_event)?;
