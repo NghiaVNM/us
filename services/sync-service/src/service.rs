@@ -3,10 +3,8 @@
 use sqlx::PgPool;
 use tonic::{Request, Response, Status};
 use us_protocol::{
-  sync::v1_tonic::sync_service_server::SyncService,
-  PushEventsRequest, PushEventsResponse,
-  PullEventsRequest, PullEventsResponse,
-  GetVectorClockRequest, GetVectorClockResponse,
+  sync::v1_tonic::sync_service_server::SyncService, GetVectorClockRequest, GetVectorClockResponse,
+  PullEventsRequest, PullEventsResponse, PushEventsRequest, PushEventsResponse,
 };
 use us_service_kit::kratos::KratosClient;
 use us_sync::{store::EventStore, EventPublisher};

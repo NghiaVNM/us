@@ -47,12 +47,22 @@ async fn users_cannot_see_each_others_events(pool: PgPool) {
   let e = event("alice-phone", 1);
   store.append(alice, &e).await.unwrap();
 
-  let alice_events = store.get_events_since(alice, &VectorClock::new(), 10).await.unwrap();
+  let alice_events = store
+    .get_events_since(alice, &VectorClock::new(), 10)
+    .await
+    .unwrap();
   assert_eq!(alice_events.len(), 1);
 
-  assert!(store.get_events_since(bob, &VectorClock::new(), 10).await.unwrap().is_empty());
+  assert!(store
+    .get_events_since(bob, &VectorClock::new(), 10)
+    .await
+    .unwrap()
+    .is_empty());
   assert!(store.get_events(bob, e.record_id).await.unwrap().is_empty());
-  assert_eq!(store.get_vclock(bob, "alice-phone").await.unwrap(), VectorClock::new());
+  assert_eq!(
+    store.get_vclock(bob, "alice-phone").await.unwrap(),
+    VectorClock::new()
+  );
 }
 
 #[sqlx::test(migrations = "./migrations")]
@@ -93,11 +103,18 @@ async fn pages_deliver_lowest_counters_first(pool: PgPool) {
   let user = Uuid::now_v7();
 
   // Inserted out of order on purpose.
-  for e in [event("alice-phone", 2), event("bob-phone", 1), event("alice-phone", 1)] {
+  for e in [
+    event("alice-phone", 2),
+    event("bob-phone", 1),
+    event("alice-phone", 1),
+  ] {
     store.append(user, &e).await.unwrap();
   }
 
-  let page = store.get_events_since(user, &VectorClock::new(), 2).await.unwrap();
+  let page = store
+    .get_events_since(user, &VectorClock::new(), 2)
+    .await
+    .unwrap();
   let got: Vec<_> = page
     .iter()
     .map(|e| (e.device_id.as_str(), e.vclock.get(&e.device_id)))

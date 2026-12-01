@@ -1,8 +1,8 @@
 //! Type conversions between protobuf and internal types.
 
 use us_protocol::{
-  Operation as ProtoOperation, RecordType as ProtoRecordType,
-  SyncEvent as ProtoEvent, VectorClock as ProtoVectorClock,
+  Operation as ProtoOperation, RecordType as ProtoRecordType, SyncEvent as ProtoEvent,
+  VectorClock as ProtoVectorClock,
 };
 use us_sync::{
   event::{Event, Operation, RecordType},
@@ -41,7 +41,10 @@ pub fn proto_to_record_type(rt: i32) -> Result<RecordType> {
     Ok(ProtoRecordType::Note) => Ok(RecordType::Note),
     Ok(ProtoRecordType::Contact) => Ok(RecordType::Contact),
     Ok(ProtoRecordType::Photo) => Ok(RecordType::Photo),
-    Err(_) => Err(Error::InvalidRequest(format!("Invalid record type: {}", rt))),
+    Err(_) => Err(Error::InvalidRequest(format!(
+      "Invalid record type: {}",
+      rt
+    ))),
   }
 }
 
@@ -79,7 +82,8 @@ pub fn proto_to_event(proto: ProtoEvent) -> Result<Event> {
   let record_type = proto_to_record_type(proto.record_type)?;
   let operation = proto_to_operation(proto.operation)?;
 
-  let vclock = proto.vclock
+  let vclock = proto
+    .vclock
     .as_ref()
     .map(proto_to_vclock)
     .ok_or_else(|| Error::InvalidRequest("Invalid vlock".into()))?;
@@ -92,11 +96,10 @@ pub fn proto_to_event(proto: ProtoEvent) -> Result<Event> {
     )));
   }
 
-  let timestamp = proto.timestamp
+  let timestamp = proto
+    .timestamp
     .as_ref()
-    .and_then(|ts| {
-      time::OffsetDateTime::from_unix_timestamp(ts.seconds).ok()
-    })
+    .and_then(|ts| time::OffsetDateTime::from_unix_timestamp(ts.seconds).ok())
     .ok_or_else(|| Error::InvalidRequest("Invalid timestamp".into()))?;
 
   Ok(Event {

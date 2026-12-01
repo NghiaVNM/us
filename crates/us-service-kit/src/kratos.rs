@@ -1,7 +1,7 @@
 //! Shared Kratos API client for session validation.
 //!
 //! Used by any servcie that needs to authenticate requests against
-//! any Ory Kratos identity server: cookie-based for browser clients, 
+//! any Ory Kratos identity server: cookie-based for browser clients,
 //! session-token-based for native/gRPC clients.
 
 use reqwest::Client;
@@ -28,7 +28,7 @@ pub struct Session {
 /// Kratos identity.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Identity {
-  pub id: String, 
+  pub id: String,
   pub traits: serde_json::Value,
 }
 
@@ -77,10 +77,12 @@ impl KratosClient {
       .send()
       .await
       .map_err(|e| Error::http(format!("Failed to call Kratos: {}", e)))?;
-    
 
     if !response.status().is_success() {
-      return Err(Error::auth(format!("Invalid session: {}", response.status())));
+      return Err(Error::auth(format!(
+        "Invalid session: {}",
+        response.status()
+      )));
     }
 
     let session = response
@@ -97,7 +99,7 @@ impl KratosClient {
 
   /// Get identity by ID via the admin API.
   pub async fn get_identity(&self, identity_id: &str) -> Result<Identity> {
-    let admin_url = self 
+    let admin_url = self
       .admin_url
       .as_ref()
       .ok_or_else(|| Error::config("Kratos admin URL not configured"))?;

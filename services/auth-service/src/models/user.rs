@@ -37,7 +37,7 @@ impl User {
     Ok(Self {
       id,
       email,
-      traits: identity.traits.clone(), 
+      traits: identity.traits.clone(),
     })
   }
 }

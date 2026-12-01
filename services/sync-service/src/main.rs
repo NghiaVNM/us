@@ -45,10 +45,7 @@ async fn main() -> anyhow::Result<()> {
   let addr: SocketAddr = ([0, 0, 0, 0], config.server.port).into();
   tracing::info!("Sync service listening on {}", addr);
 
-  Server::builder()
-    .add_service(svc)
-    .serve(addr)
-    .await?;
+  Server::builder().add_service(svc).serve(addr).await?;
 
   Ok(())
 }

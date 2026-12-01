@@ -27,7 +27,10 @@ impl Envelope {
     let cipher = XChaCha20Poly1305::new(key.into());
     let nonce = Self::generate_nonce();
 
-    let payload = Payload { msg: plaintext, aad };
+    let payload = Payload {
+      msg: plaintext,
+      aad,
+    };
     let body = cipher
       .encrypt(&nonce.into(), payload)
       .map_err(|_| Error::EncryptionFailed)?;

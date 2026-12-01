@@ -8,7 +8,7 @@ pub mod store;
 pub mod vclock;
 
 pub use error::{Error, Result};
-pub use event::{Event};
+pub use event::Event;
 pub use merge::Merger;
 pub use publisher::EventPublisher;
 pub use store::EventStore;

@@ -57,11 +57,16 @@ impl EventPublisher {
   /// Publish a sync event, namespaced by owning `user_id`.
   pub async fn publish(&self, user_id: Uuid, event: &Event) -> Result<()> {
     let sync_event = self.to_sync_event(user_id, event);
-    let subject = Self::build_subject(user_id, &event.device_id, &format!("{:?}", &event.record_type));
+    let subject = Self::build_subject(
+      user_id,
+      &event.device_id,
+      &format!("{:?}", &event.record_type),
+    );
 
     let payload = serde_json::to_vec(&sync_event)?;
 
-    self.client
+    self
+      .client
       .publish(subject, payload.into())
       .await
       .map_err(|e| crate::error::Error::InvalidEvent(format!("Failed to publish event: {}", e)))?;

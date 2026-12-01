@@ -7,7 +7,7 @@ use std::path::Path;
 /// Load configuration from file and environment.
 ///
 /// Loads from `config/{env}.toml` and environment variables with prefix.
-pub fn load_config<T: DeserializeOwned> (
+pub fn load_config<T: DeserializeOwned>(
   config_dir: impl AsRef<Path>,
   env: &str,
   env_prefix: &str,

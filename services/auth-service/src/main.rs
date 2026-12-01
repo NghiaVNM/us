@@ -6,11 +6,7 @@ mod handlers;
 mod middleware;
 mod models;
 
-use axum::{
-  middleware as axum_middleware,
-  routing::get,
-  Router,
-};
+use axum::{middleware as axum_middleware, routing::get, Router};
 use std::net::SocketAddr;
 use tower_http::trace::TraceLayer;
 
@@ -30,11 +26,10 @@ async fn main() -> anyhow::Result<()> {
     .route("/health", get(handlers::health::health_check))
     .route(
       "/api/v1/me",
-      get(handlers::user::get_current_user)
-        .layer(axum_middleware::from_fn_with_state(
-          config.clone(),
-          crate::middleware::session::session_middleware,
-        )),
+      get(handlers::user::get_current_user).layer(axum_middleware::from_fn_with_state(
+        config.clone(),
+        crate::middleware::session::session_middleware,
+      )),
     )
     .layer(TraceLayer::new_for_http())
     .with_state(config.clone());
@@ -42,7 +37,7 @@ async fn main() -> anyhow::Result<()> {
   // Start server
   let addr = SocketAddr::from(([0, 0, 0, 0], config.server.port));
   tracing::info!("Auth service listening on {}", addr);
-  
+
   let listener = tokio::net::TcpListener::bind(addr).await?;
   axum::serve(listener, app).await?;
 

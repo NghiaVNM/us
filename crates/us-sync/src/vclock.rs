@@ -101,11 +101,8 @@ impl PartialOrd for VectorClock {
     let mut other_greater = false;
 
     // Compare all devices in both clocks
-    let all_devices: std::collections::HashSet<_> = self
-      .clock
-      .keys()
-      .chain(other.clock.keys())
-      .collect();
+    let all_devices: std::collections::HashSet<_> =
+      self.clock.keys().chain(other.clock.keys()).collect();
 
     for device in all_devices {
       let self_counter = self.clock.get(device).copied().unwrap_or(0);

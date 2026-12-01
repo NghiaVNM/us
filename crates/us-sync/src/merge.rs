@@ -52,10 +52,10 @@ impl Merger {
       return Err(Error::ConflictResolution("No events to merge".to_string()));
     }
 
-    if events.len() == 1{
+    if events.len() == 1 {
       return Ok(events[0]);
     }
-    
+
     let mut winner = events[0];
 
     for event in events.iter().skip(1) {
@@ -112,12 +112,7 @@ mod tests {
   use super::*;
   use crate::{event::RecordType, vclock::VectorClock};
 
-  fn make_event(
-    device: &str,
-    counter: u64,
-    operation: Operation,
-    timestamp_offset: i64,
-  ) -> Event {
+  fn make_event(device: &str, counter: u64, operation: Operation, timestamp_offset: i64) -> Event {
     let mut vclock = VectorClock::new();
     vclock.increment(device);
     for _ in 1..counter {

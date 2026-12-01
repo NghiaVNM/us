@@ -1,17 +1,15 @@
 //! Integration test for sync-service gRPC API.
 
-use us_protocol::{
-  sync::v1_tonic::sync_service_client::SyncServiceClient,
-  PushEventsRequest, PullEventsRequest,
-  SyncEvent, VectorClock as ProtoVectorClock,
-  Operation, RecordType,
-};
 use prost_types::Timestamp;
 use std::collections::HashMap;
 use tonic::metadata::MetadataValue;
+use us_protocol::{
+  sync::v1_tonic::sync_service_client::SyncServiceClient, Operation, PullEventsRequest,
+  PushEventsRequest, RecordType, SyncEvent, VectorClock as ProtoVectorClock,
+};
 
 /// Wrap a message in a request carrying the Kratos session token.
-fn authed<T>(message: T, token:&str) -> tonic::Request<T> {
+fn authed<T>(message: T, token: &str) -> tonic::Request<T> {
   let mut request = tonic::Request::new(message);
   let value: MetadataValue<_> = format!("Bearer {token}")
     .parse()
@@ -41,9 +39,7 @@ async fn test_push_and_pull() -> Result<(), Box<dyn std::error::Error>> {
     record_id: record_id.clone(),
     record_type: RecordType::Note as i32,
     operation: Operation::Create as i32,
-    vclock: Some(ProtoVectorClock {
-      clocks: vclock_map,
-    }),
+    vclock: Some(ProtoVectorClock { clocks: vclock_map }),
     device_id: device_id.clone(),
     payload: b"test note content".to_vec().into(),
     timestamp: Some(Timestamp {
@@ -74,7 +70,7 @@ async fn test_push_and_pull() -> Result<(), Box<dyn std::error::Error>> {
     PullEventsRequest {
       device_id: device_id.clone(),
       vclock: Some(ProtoVectorClock {
-        clocks: HashMap::new(),   // Empty vclock = get all events
+        clocks: HashMap::new(), // Empty vclock = get all events
       }),
       limit: 1000,
     },
@@ -88,7 +84,8 @@ async fn test_push_and_pull() -> Result<(), Box<dyn std::error::Error>> {
   assert!(pull_result.events.len() > 0);
 
   // Find the event we just pushed
-  let pulled_event = pull_result.events
+  let pulled_event = pull_result
+    .events
     .iter()
     .find(|e| e.record_id == record_id)
     .expect("Should find the pushed event");

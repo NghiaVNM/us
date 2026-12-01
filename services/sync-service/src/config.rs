@@ -64,11 +64,7 @@ impl Config {
   pub fn load() -> anyhow::Result<Self> {
     let env = std::env::var("ENV").unwrap_or_else(|_| "dev".to_string());
 
-    let config = us_service_kit::config::load_config(
-      "config",
-      &env, 
-      "SYNC",
-    )?;
+    let config = us_service_kit::config::load_config("config", &env, "SYNC")?;
 
     Ok(config)
   }

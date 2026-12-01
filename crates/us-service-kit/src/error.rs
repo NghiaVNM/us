@@ -42,7 +42,7 @@ impl Error {
   }
 
   /// Create an internal error.
-  pub fn internal(msg: impl Into<String>) -> Self{
+  pub fn internal(msg: impl Into<String>) -> Self {
     Self::Internal(msg.into())
   }
 }

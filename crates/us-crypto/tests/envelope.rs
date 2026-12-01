@@ -8,7 +8,7 @@ fn seal_then_open_roundtrip() {
   let plaintext = b"hello us";
   let aad = b"us/v1/record";
 
-  let envelope = Envelope::seal(& key, plaintext, aad).unwrap();
+  let envelope = Envelope::seal(&key, plaintext, aad).unwrap();
   let decrypted = envelope.open(&key, aad).unwrap();
 
   assert_eq!(decrypted.as_slice(), plaintext);
