@@ -78,11 +78,12 @@ impl KratosClient {
       .await
       .map_err(|e| Error::http(format!("Failed to call Kratos: {}", e)))?;
 
-    if !response.status().is_success() {
-      return Err(Error::auth(format!(
-        "Invalid session: {}",
-        response.status()
-      )));
+    let status = response.status();
+    if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN {
+      return Err(Error::auth(format!("Invalid session: {}", status)));
+    }
+    if !status.is_success() {
+      return Err(Error::http(format!("Kratos returned {}", status)));
     }
 
     let session = response

@@ -88,10 +88,12 @@ pub fn proto_to_event(proto: ProtoEvent) -> Result<Event> {
     .map(proto_to_vclock)
     .ok_or_else(|| Error::InvalidRequest("Invalid vlock".into()))?;
 
-  // The event's own counter identifies it; without one it could never be delivered.
-  if vclock.get(&proto.device_id) == 0 {
+  // The event's own counter identifies it, and is stored as BIGINT.
+  let own_counter = vclock.get(&proto.device_id);
+  if own_counter == 0 || i64::try_from(own_counter).is_err() {
     return Err(Error::InvalidRequest(format!(
-      "Event vclock must include a counter for device '{}'",
+      "Event vclock must hold a counter between 1 and {} for device '{}'",
+      i64::MAX,
       proto.device_id
     )));
   }

@@ -3,7 +3,22 @@
 use sqlx::{postgres::PgRow, PgPool, Row};
 use uuid::Uuid;
 
-use crate::{error::Result, event::Event, vclock::VectorClock};
+use crate::{
+  error::{Error, Result},
+  event::Event,
+  vclock::VectorClock,
+};
+
+/// Result of appending an event.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AppendOutcome {
+  /// The event was stored.
+  Stored,
+  /// The same event (same user and id) was already stored; nothing changed.
+  Duplicate,
+  /// The event's counter is not the next one for its device.
+  OutOfOrder,
+}
 
 /// Event store for CRDT operations.
 pub struct EventStore {
@@ -16,17 +31,29 @@ impl EventStore {
     Self { pool }
   }
 
-  /// Append an event to the store.
-  pub async fn append(&self, user_id: Uuid, event: &Event) -> Result<()> {
+  /// Append an event to the store, owned by `user_id`.
+  ///
+  /// An event is stored only when its counter is the next one for its device.
+  /// Retrying an event that is already stored is reported as `Duplicate`.
+  pub async fn append(&self, user_id: Uuid, event: &Event) -> Result<AppendOutcome> {
     let vclock_json = serde_json::to_value(&event.vclock)?;
+    let counter = i64::try_from(event.vclock.get(&event.device_id))
+      .map_err(|_| Error::InvalidEvent("device counter exceeds i64::MAX".into()))?;
 
-    sqlx::query(
+    let result = sqlx::query(
       r#"
       INSERT INTO sync_events (
         id, user_id, record_id, record_type, operation,
         vclock, device_id, payload, timestamp
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      SELECT $1::uuid, $2::uuid, $3::uuid, $4::text, $5::text,
+             $6::jsonb, $7::text, $8::bytea, $9::timestamptz
+      WHERE $10::bigint = 1 + COALESCE (
+        (SELECT MAX(device_counter) FROM sync_events
+          WHERE user_id = $2::uuid AND device_id = $7::text),
+        0
+      )
+      ON CONFLICT DO NOTHING
       "#,
     )
     .bind(event.id)
@@ -38,10 +65,29 @@ impl EventStore {
     .bind(&event.device_id)
     .bind(&event.payload)
     .bind(event.timestamp)
+    .bind(counter)
     .execute(&self.pool)
     .await?;
 
-    Ok(())
+    if result.rows_affected() == 1 {
+      return Ok(AppendOutcome::Stored);
+    }
+
+    // Nothing inserted: either a retry of an event we already hold, or a
+    // counter that is not the next one for this device.
+    let exists: bool = sqlx::query_scalar(
+      "SELECT EXISTS (SELECT 1 FROM sync_events WHERE user_id = $1 AND id = $2)",
+    )
+    .bind(user_id)
+    .bind(event.id)
+    .fetch_one(&self.pool)
+    .await?;
+
+    Ok(if exists {
+      AppendOutcome::Duplicate
+    } else {
+      AppendOutcome::OutOfOrder
+    })
   }
 
   /// Get all events for a record, scoped to `user_id`.
@@ -63,42 +109,45 @@ impl EventStore {
     Self::rows_to_events(rows)
   }
 
-  /// Get vector clock for a device, scoped to `user_id`.
+  /// Get the highest counter stored for a device, scoped to `user_id`.
+  ///
+  /// Returns an empty clock when the device has no events yet.
   pub async fn get_vclock(&self, user_id: Uuid, device_id: &str) -> Result<VectorClock> {
-    let row = sqlx::query(
-      r#"
-      SELECT vclock
-      FROM sync_events
-      WHERE user_id = $1 AND device_id = $2
-      ORDER BY timestamp DESC
-      LIMIT 1
-      "#,
+    let highest: Option<i64> = sqlx::query_scalar(
+      "SELECT MAX(device_counter) FROM sync_events WHERE user_id = $1 AND device_id = $2",
     )
     .bind(user_id)
     .bind(device_id)
-    .fetch_optional(&self.pool)
+    .fetch_one(&self.pool)
     .await?;
 
-    match row {
-      Some(row) => Ok(serde_json::from_value(row.try_get("vclock")?)?),
-      None => Ok(VectorClock::new()),
+    let mut vclock = VectorClock::new();
+    if let Some(counter) = highest {
+      vclock.observe(device_id, u64::try_from(counter).unwrap_or_default());
     }
+    Ok(vclock)
   }
 
-  /// Get events the clients has not seen yet, scoped to `user_id`.
+  /// Get events the client has not seen yet, scoped to `user_id`.
   ///
   /// An event is identified by its originating device and that device's own
   /// counter in the event's vector clock. The client has seen it when
   /// `client_clock[device] >= counter`. Results are ordered by that counter,
   /// so each device's events are delivered as a prefix of its pending events
-  /// and pagination never skip one.
+  /// and pagination never skips one.
   pub async fn get_events_since(
     &self,
     user_id: Uuid,
     client_clock: &VectorClock,
     limit: i64,
   ) -> Result<Vec<Event>> {
-    let client_json = serde_json::to_value(client_clock.clocks())?;
+    // Postgres compares counters as BIGINT, but a client may send any u64.
+    let clamped: serde_json::Map<String, serde_json::Value> = client_clock
+      .clocks()
+      .iter()
+      .map(|(device, &counter)| (device.clone(), counter.min(i64::MAX as u64).into()))
+      .collect();
+    let client_json = serde_json::Value::Object(clamped);
 
     let rows = sqlx::query(
       r#"

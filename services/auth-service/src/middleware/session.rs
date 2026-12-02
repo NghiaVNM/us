@@ -31,7 +31,13 @@ pub async fn session_middleware(
   let session = kratos
     .whoami_cookie(cookie_header)
     .await
-    .map_err(|_| StatusCode::UNAUTHORIZED)?;
+    .map_err(|e| match e {
+      us_service_kit::Error::Auth(_) => StatusCode::UNAUTHORIZED,
+      _ => {
+        tracing::error!("Kratos unavailable: {}", e);
+        StatusCode::SERVICE_UNAVAILABLE
+      }
+    })?;
 
   // Extract user from identity
   let user = User::from_identity(&session.identity).map_err(|e| {

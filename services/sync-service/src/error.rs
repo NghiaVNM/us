@@ -16,13 +16,17 @@ pub enum Error {
   #[error("Invalid request: {0}")]
   InvalidRequest(String),
 
-  // Caller could not be authenticated.
+  /// Caller could not be authenticated.
   #[error("Unauthenticated: {0}")]
   Unauthenticated(String),
 
   /// Internal error.
   #[error("Internal error: {0}")]
   Internal(String),
+
+  /// A dependency (e.g. Kratos) could not be reached.
+  #[error("Unavailable: {0}")]
+  Unavailable(String),
 }
 
 impl From<Error> for Status {
@@ -32,6 +36,7 @@ impl From<Error> for Status {
       Error::InvalidRequest(msg) => Status::new(Code::InvalidArgument, msg),
       Error::Unauthenticated(msg) => Status::new(Code::Unauthenticated, msg),
       Error::Internal(msg) => Status::new(Code::Internal, msg),
+      Error::Unavailable(msg) => Status::new(Code::Unavailable, msg),
     }
   }
 }
@@ -44,6 +49,9 @@ impl From<sqlx::Error> for Error {
 
 impl From<us_service_kit::Error> for Error {
   fn from(err: us_service_kit::Error) -> Self {
-    Error::Unauthenticated(err.to_string())
+    match err {
+      us_service_kit::Error::Auth(msg) => Error::Unauthenticated(msg),
+      other => Error::Unavailable(other.to_string()),
+    }
   }
 }

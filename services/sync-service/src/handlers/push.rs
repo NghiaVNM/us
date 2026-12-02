@@ -3,11 +3,18 @@
 use uuid::Uuid;
 
 use us_protocol::{PushEventsRequest, PushEventsResponse};
-use us_sync::{store::EventStore, EventPublisher};
+use us_sync::{
+  store::{AppendOutcome, EventStore},
+  EventPublisher,
+};
 
 use crate::{convert, error::Result};
 
 /// Handle push event request.
+///
+/// `accepted` counts events that are stored, including retries of events that
+/// were already stored. Events with a gap or stale counter are skipped; the
+/// returned vector clock tells the client where to resume.
 pub async fn handle_push_events(
   store: &EventStore,
   publisher: &EventPublisher,
@@ -18,18 +25,27 @@ pub async fn handle_push_events(
   let mut accepted = 0;
   let mut stored_events = Vec::new();
 
-  // Convert and store each event
   for proto_event in request.events {
-    match convert::proto_to_event(proto_event) {
-      Ok(event) => {
-        store.append(user_id, &event).await?;
-        stored_events.push(event);
-        accepted += 1;
-      }
+    let event = match convert::proto_to_event(proto_event) {
+      Ok(event) => event,
       Err(e) => {
-        tracing::warn!("Failed to convert event: {}", e);
-        // Continue processing other events
+        tracing::warn!("Rejected malformed event: {}", e);
+        continue;
       }
+    };
+
+    match store.append(user_id, &event).await? {
+      AppendOutcome::Stored => {
+        accepted += 1;
+        stored_events.push(event);
+      }
+      // A retry of an event we already hold: acknowledge it, publish nothing.
+      AppendOutcome::Duplicate => accepted += 1,
+      AppendOutcome::OutOfOrder => tracing::warn!(
+        device = %event.device_id,
+        counter = event.vclock.get(&event.device_id),
+        "Rejected out-of-order event"
+      ),
     }
   }
 
@@ -43,7 +59,7 @@ pub async fn handle_push_events(
     }
   }
 
-  // Get updated vector clock for device
+  // Highest counter stored for this device
   let vclock = store.get_vclock(user_id, &device_id).await?;
   let proto_vclock = convert::vclock_to_proto(&vclock);
 
